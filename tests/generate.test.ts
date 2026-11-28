@@ -2,10 +2,11 @@ import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
+import { build } from "vite-plus";
 import { describe, expect, it } from "vite-plus/test";
 import ts from "typescript";
 import { runGenerateCli } from "../src/bin/generate";
-import { generateFiles, loadOpenApi, writeGenerated } from "../src/generate/generator";
+import { generate, generateFiles, loadOpenApi, writeGenerated } from "../src/generate/generator";
 
 const document = {
   openapi: "3.1.0",
@@ -64,11 +65,9 @@ async function compileGenerated(files: ReturnType<typeof generateFiles>, consume
     await writeFile(join(output, "consumer.ts"), consumer);
     await symlink(join(process.cwd(), "node_modules"), join(root, "node_modules"), "dir");
     const program = ts.createProgram({
-      rootNames: [
-        ...["consumer.ts", "schemas.ts", "operations.ts", "api.ts", "index.ts"].map((file) =>
-          join(output, file),
-        ),
-      ],
+      rootNames: [...Object.keys(files).filter((file) => file.endsWith(".ts")), "consumer.ts"].map(
+        (file) => join(output, file),
+      ),
       options: {
         module: ts.ModuleKind.ESNext,
         moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -89,6 +88,205 @@ async function compileGenerated(files: ReturnType<typeof generateFiles>, consume
     await rm(root, { recursive: true, force: true });
   }
 }
+
+const groupedFixture = join(process.cwd(), "tests/fixtures/adapter-groups.yaml");
+
+describe("adapter groups", () => {
+  it("type-checks direct group and full-client imports", async () => {
+    await compileGenerated(
+      generateFiles(await loadOpenApi(groupedFixture)),
+      `
+      import { createApiClient as createTreeClient } from "./groups/tree-v2";
+      import { api, createApiClient } from "./index";
+      const tree = createTreeClient({ baseUrl: "https://override.example.test" });
+      void tree.saveTree({ params: { id: "root" }, body: { selectedTreeId: "root" } });
+      void tree.getTreeStatus();
+      // @ts-expect-error sibling endpoint
+      void tree.getUnused();
+      // @ts-expect-error ungrouped endpoint
+      void tree.getStatus();
+      void createApiClient().getUnused();
+      void createApiClient().getStatus();
+      void api.endpoints.saveTree;
+    `,
+    );
+  });
+
+  it("bundles only the imported group and runs its recursive JSON validators", async () => {
+    const root = await mkdtemp(join(process.cwd(), ".grouped-consumer-"));
+    try {
+      await generate(groupedFixture, join(root, "generated"));
+      await writeFile(
+        join(root, "entry.ts"),
+        'export { createApiClient } from "./generated/groups/tree-v2";',
+      );
+      // A library entry keeps the client available for the runtime assertions.
+      await build({
+        root,
+        configFile: false,
+        logLevel: "silent",
+        build: {
+          lib: { entry: join(root, "entry.ts"), formats: ["es"], fileName: () => "entry.mjs" },
+        },
+      });
+      const dist = join(root, "dist");
+      const chunks = (await readdir(dist, { recursive: true })).filter((path) =>
+        /\.[cm]?js$/.test(path),
+      );
+      const code = await Promise.all(chunks.map((name) => readFile(join(dist, name), "utf8")));
+      for (const marker of ["/a-selected/", "/d-selected", "selectedTreeId", "selectedBranchTree"])
+        expect(code.join("\n")).toContain(marker);
+      for (const chunk of code) {
+        expect(chunk).not.toContain("/b-ungrouped");
+        expect(chunk).not.toContain("/c-unused");
+        expect(chunk).not.toContain("unusedValidatorMarker");
+      }
+
+      const { createApiClient } = await import(pathToFileURL(join(dist, "entry.mjs")).href);
+      const body = {
+        selectedTreeId: "root",
+        branch: { selectedBranchTree: { selectedTreeId: "leaf" } },
+      };
+      const invalid = { ...body, branch: { selectedBranchTree: { selectedTreeId: 42 } } };
+      const requests: Request[] = [];
+      const client = createApiClient({
+        baseUrl: "https://override.example.test",
+        headers: { "x-client": "grouped" },
+        fetch: async (request: Request) => {
+          requests.push(request);
+          return Response.json(requests.length === 1 ? body : invalid);
+        },
+      });
+      expect(Object.keys(client)).toEqual(["saveTree", "getTreeStatus"]);
+      const params = { id: "root/node" };
+      expect(await client.saveTree({ params, body: invalid })).toMatchObject({
+        ok: false,
+        kind: "request",
+      });
+      expect(requests).toHaveLength(0);
+      expect(await client.saveTree({ params, body })).toMatchObject({ ok: true, data: body });
+      expect(requests[0]!.url).toBe("https://override.example.test/a-selected/root%2Fnode");
+      expect(requests[0]!.headers.get("x-client")).toBe("grouped");
+      expect(await requests[0]!.json()).toEqual(body);
+      expect(await client.saveTree({ params, body })).toMatchObject({
+        ok: false,
+        kind: "decode",
+        status: 200,
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  it.each([
+    null,
+    ["stats"],
+    "",
+    "Stats",
+    "a--b",
+    "a/b",
+    "../outside",
+    "a.ts",
+    "a\n",
+    "a".repeat(253),
+    "con",
+    "lpt9",
+    "com1",
+  ])("rejects invalid group name %j at the operation pointer", (name) => {
+    const spec = structuredClone(document);
+    Object.assign(spec.paths["/users/{id}"].get, { "x-adapter-group": name });
+    expect(() => generateFiles(spec)).toThrow(
+      /getUser: .*#\/paths\/~1users~1\{id\}\/get\/x-adapter-group/,
+    );
+  });
+
+  it("rejects a YAML group value shaped like a resolvable reference", async () => {
+    const root = await mkdtemp(join(tmpdir(), "askr-invalid-adapter-group-"));
+    try {
+      const input = join(root, "openapi.yaml");
+      await writeFile(
+        input,
+        `openapi: 3.1.0
+info:
+  title: tree
+  version: "1"
+paths:
+  /trees:
+    get:
+      operationId: getTrees
+      x-adapter-group: { $ref: "#/info/title" }
+      responses:
+        "204":
+          description: OK
+`,
+      );
+      const output = join(root, "generated");
+      await expect(generate(input, output)).rejects.toThrow(
+        /getTrees: .*#\/paths\/~1trees\/get\/x-adapter-group/,
+      );
+      expect(await readdir(root)).toEqual(["openapi.yaml"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("checks nested files and removes renamed and deleted groups on regeneration", async () => {
+    const root = await mkdtemp(join(tmpdir(), "askr-group-publication-"));
+    try {
+      const output = join(root, "api");
+      const missingOutput = join(root, "missing", "api");
+      await expect(generate(groupedFixture, missingOutput, true)).rejects.toThrow(/missing/);
+      expect(await readdir(root)).toEqual([]);
+
+      await generate(groupedFixture, output);
+      const original = generateFiles(await loadOpenApi(groupedFixture));
+      expect(JSON.parse(original[".askr-generated.json"]).files).toContain("groups/tree-v2.ts");
+      expect(original["api.ts"].match(/\["\w+"\]:/g)).toEqual([
+        '["saveTree"]:',
+        '["getStatus"]:',
+        '["getUnused"]:',
+        '["getTreeStatus"]:',
+      ]);
+      await generate(groupedFixture, output);
+      await expect(generate(groupedFixture, output, true)).resolves.toBeUndefined();
+
+      const selected = join(output, "groups/tree-v2.ts");
+      await writeFile(selected, "stale");
+      await expect(generate(groupedFixture, output, true)).rejects.toThrow(
+        /stale: groups\/tree-v2.ts/,
+      );
+      expect(await readFile(selected, "utf8")).toBe("stale");
+      await rm(selected);
+      await expect(generate(groupedFixture, output, true)).rejects.toThrow(
+        /missing groups\/tree-v2.ts/,
+      );
+      await writeFile(selected, original["groups/tree-v2.ts"]);
+      const extra = join(output, "groups/extra.ts");
+      await writeFile(extra, "extra");
+      await expect(generate(groupedFixture, output, true)).rejects.toThrow(
+        /unexpected groups\/extra.ts/,
+      );
+      expect(await readFile(extra, "utf8")).toBe("extra");
+
+      const renamed = join(root, "renamed.yaml");
+      const spec = await readFile(groupedFixture, "utf8");
+      await writeFile(
+        renamed,
+        spec.replaceAll("x-adapter-group: tree-v2", "x-adapter-group: tree"),
+      );
+      await generate(renamed, output);
+      expect((await readdir(join(output, "groups"))).sort()).toEqual(["tree.ts", "unused.ts"]);
+      await expect(generate(renamed, output, true)).resolves.toBeUndefined();
+
+      await writeFile(renamed, spec.replace(/^      x-adapter-group:.+\n/gm, ""));
+      await generate(renamed, output);
+      expect(await readdir(output)).not.toContain("groups");
+      await expect(generate(renamed, output, true)).resolves.toBeUndefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("askr generate", () => {
   it.each(["inline", "reference"])(
