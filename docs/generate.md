@@ -43,3 +43,36 @@ array buffers. Callbacks, webhooks, cookie parameters, response links, and
 patterned `2XX` response keys are intentionally rejected with JSON-pointer
 diagnostics because the current `@askrjs/fetch` descriptor contract has no
 equivalent representation.
+
+## Adapter groups
+
+Set `x-adapter-group` on an operation to include it in a generated group
+module. Group names use lowercase kebab case, start with a letter, and can
+include digits, up to 252 characters total. Windows device names such as `con` and `com1` are reserved.
+Use OpenAPI `tags` independently for documentation.
+
+```yaml
+paths:
+  /stats/kv:
+    get:
+      operationId: getKvStats
+      tags: [Stats, KV]
+      x-adapter-group: stats
+      responses:
+        "204":
+          description: No content
+```
+
+Import a group directly to bundle its endpoints and the runtime validators
+they use.
+
+```ts
+import { createApiClient as createStatsClient } from "./generated/api/groups/stats";
+
+const stats = createStatsClient({ baseUrl: "https://api.example.com" });
+await stats.getKvStats();
+```
+
+The main generated entry still exports `api` and `createApiClient` with every
+operation. Regenerate after renaming or removing groups to update the owned
+output tree.

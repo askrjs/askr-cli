@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-11-28
+
+### Added
+
+- Generate tree-shakeable OpenAPI adapter groups with `x-adapter-group`, including
+  each group's JSON validators and a direct client import.
+
 ## [0.5.2] - 2026-11-28
 
 ### Added
