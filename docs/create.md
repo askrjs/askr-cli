@@ -36,7 +36,9 @@ manager. Scaffolding and optional installation happen in a sibling staging
 directory; the destination is replaced only after every requested step passes.
 
 If you omit the template or name, the CLI falls back to an interactive prompt.
-The default template is `startkit`.
+The default template is `startkit`. Every template configures the Askr lint
+preset. Run `vp lint` for source diagnostics or `vp run check` for lint,
+type checking, tests, and build.
 
 When you pass `--prompt`, the CLI selects a template deterministically, writes
 `.askr/blueprint.json` and `.askr/builder-brief.md`, and installs the bundled

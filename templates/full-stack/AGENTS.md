@@ -12,6 +12,6 @@ This project is the progressive full-stack stage of an Askr application.
 
 ## Recovery and completion
 
-- Run `askr repair` after analyzer failures; it applies only safe mechanical fixes.
+- Run `vp lint --fix` to apply safe source fixes.
 - Resolve remaining semantic diagnostics deliberately.
-- Run `npm run check` before declaring work complete. It requires clean Askr analysis, then runs lint, typecheck, tests, and build.
+- Run `vp run check` before declaring work complete. It runs Vite+ lint with the Askr rules, then runs type checking, tests, and build.

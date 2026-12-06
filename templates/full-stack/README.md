@@ -7,7 +7,7 @@ An Askr full-stack application with shared routes, executable schemas, declared 
 ```bash
 npm install
 npm run dev
-npm run check
+vp run check
 npm run build
 npm run preview
 ```

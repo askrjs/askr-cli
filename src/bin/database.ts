@@ -57,31 +57,3 @@ export async function runDatabaseCommand(
     return 1;
   }
 }
-
-export async function runDatabaseValidation(
-  cwd: string,
-  loader: (cwd: string) => Promise<OrmTooling> = loadOrmTooling,
-): Promise<{
-  readonly status: "passed" | "failed";
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}> {
-  const stdout: string[] = [];
-  const stderr: string[] = [];
-  const code = await runDatabaseCommand(
-    ["validate", "--cwd", cwd],
-    {
-      log: (...values: unknown[]) => stdout.push(values.join(" ")),
-      error: (...values: unknown[]) => stderr.push(values.join(" ")),
-    },
-    cwd,
-    loader,
-  );
-  return {
-    status: code === 0 ? "passed" : "failed",
-    exitCode: code,
-    stdout: stdout.join("\n"),
-    stderr: stderr.join("\n"),
-  };
-}

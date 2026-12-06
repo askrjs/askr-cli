@@ -2,7 +2,7 @@
 
 ## Project Structure
 
-- `src/` contains the TypeScript CLI and library implementation. Commands live in `src/bin/`; analyzer, updater, guardrail, generator, and SSG modules are grouped by directory.
+- `src/` contains the TypeScript CLI and library implementation. Commands live in `src/bin/`; updater, generator, and SSG modules are grouped by directory.
 - `tests/` contains Vitest unit and contract tests. Packaging checks requiring nested installs live in `tests/integration/` and use `vitest.integration.config.ts`.
 - `skills/` contains shipped agent skills; `docs/` contains command and design documentation; `benchmarks/` contains performance suites.
 - Build artifacts are emitted to `dist/` and are not source files.
@@ -16,6 +16,8 @@ Use Node LTS and npm from the repository root. Install dependencies with `npm in
 - `npm run typecheck` runs the TypeScript compiler without emitting files.
 - `npm test` runs the standard Vitest suite; `npm run test:coverage` adds coverage reporting.
 - `npm run test:peer-floor` and `npm run test:templates` run packaging integration tests.
+  Set `ASKR_LINT_TARBALL` to an absolute path to a locally packed lint release
+  candidate when qualifying the templates before that lint release is on npm.
 - `npm run build` produces the distributable CLI in `dist/`; `npm run dev` rebuilds in watch mode.
 - `npm run check` runs the main release checks; `npm run bench` runs performance gates.
 
@@ -30,7 +32,7 @@ one visible operation and result. Reject invalid configuration, ambiguous
 ownership, and unsupported project state at the boundary with errors that name
 the file or option and the corrective action. Test distinguishable parse,
 analysis, generation, update, and packaging failure paths. Keep CLI commands,
-analyzer rules, generators, SSG, and shipped skills independently legible.
+generators, SSG, and shipped skills independently legible.
 Prefer explicit command options and registries over discovery or auto-wiring,
 and add commands or flags only for demonstrated application needs.
 

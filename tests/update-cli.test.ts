@@ -440,7 +440,6 @@ describe("update CLI", () => {
     expect(manifest.engines.node).toBe(">=24.0.0");
     expect(Object.keys(manifest.dependencies).sort()).toEqual([
       "@npmcli/config",
-      "ignore",
       "js-yaml",
       "minimatch",
       "npm-registry-fetch",
@@ -454,7 +453,7 @@ describe("update CLI", () => {
     expect(sources.join("\n")).not.toContain(forbiddenPackage);
     expect(sources.join("\n")).not.toContain(forbiddenAlias);
     expect(config).toMatch(/update: "src\/bin\/update\.ts"/);
-    expect(config).toMatch(/analyze: "src\/bin\/analyze\.ts"/);
+    expect(config).not.toMatch(/analyze: "src\/bin\/analyze\.ts"/);
   });
 
   test("should load command implementations lazily given the top-level CLI when inspecting source", async () => {

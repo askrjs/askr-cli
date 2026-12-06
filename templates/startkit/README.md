@@ -25,7 +25,7 @@ npm run dev
 Then run quality checks before your first commit:
 
 ```bash
-npm run check
+vp run check
 npm run fmt:check
 ```
 
@@ -36,11 +36,11 @@ npm run dev         # Local dev server with HMR
 npm run build       # Production build
 npm run preview     # Preview production build
 npm run typecheck   # TypeScript checks
-npm run lint        # Vite+ lint across project files
+vp lint        # Vite+ lint across project files
 npm test            # Vitest suite
 npm run fmt         # Format full project with Vite+
 npm run fmt:check   # Verify formatting
-npm run check       # lint + typecheck + tests + production build
+vp run check       # lint + typecheck + tests + production build
 ```
 
 ## Routes and layout model

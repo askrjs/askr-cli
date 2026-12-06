@@ -11,7 +11,6 @@ export default defineConfig({
   pack: {
     entry: {
       add: "src/bin/add.ts",
-      analyze: "src/bin/analyze.ts",
       cli: "src/bin/cli.ts",
       create: "src/bin/create.ts",
       database: "src/bin/database.ts",
