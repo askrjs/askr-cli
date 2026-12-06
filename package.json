@@ -61,7 +61,7 @@
   "dependencies": {
     "@npmcli/config": "^11.2.1",
     "js-yaml": "^5.5.0",
-    "minimatch": "^11.0.9",
+    "minimatch": "^11.0.10",
     "npm-registry-fetch": "^20.0.2",
     "parse5": "^8.1.1",
     "semver": "^7.8.6",

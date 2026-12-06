@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replace `askr check` with the generated project's `vp run check` task. Add
   `askr database validate` to the task in projects that use Askr ORM.
 
+### Fixed
+
+- Update `minimatch` to 11.0.10 to resolve GHSA-3924-r96c-gp9w.
+
 ## [0.5.3] - 2026-11-28
 
 ### Added
