@@ -24,17 +24,14 @@ The bundled skills are now meant to be used as task workflows, not just concept 
 - `askr-testing-determinism`
 
 ```bash
-askr doctor
-askr repair
-# Resolve any report-only semantic diagnostics.
-askr check
+vp lint --fix
+vp run check
 ```
 
-`doctor` identifies environment, dependency, skills, and source drift without
-writing. `repair` applies safe mechanical fixes transactionally. `check`
-requires clean analysis before running lint, typecheck, tests, and build.
-If the project has `database/index.ts`, the same check also runs
-`askr database validate` through the installed `@askrjs/orm`.
+Resolve any remaining lint findings before running the full check. Use
+`vp env doctor node` for toolchain issues and `askr skills status` to inspect
+the project's bundled skills. For projects using Askr ORM, include
+`askr database validate` in the check task.
 
 ### Evolve a Postgres schema
 
@@ -219,7 +216,7 @@ npm run preview
 ## See also
 
 - [create](./create.md)
-- [project guardrails](./guardrails.md)
+- [project validation](./guardrails.md)
 - [skills](./skills.md)
 - [add](./add.md)
 - [SSG guide](https://github.com/askrjs/askr/tree/main/docs/guides/ssg.md)

@@ -16,8 +16,7 @@
     "tests/**/*.ts",
     "benchmarks/**/*.ts",
     "vite.config.ts",
-    "vitest.config.ts",
-    "vitest.bench.config.ts"
+    "vitest.config.ts"
   ],
   "exclude": ["dist", "node_modules", "tests/types"]
 }

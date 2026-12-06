@@ -10,6 +10,7 @@ export interface OwnedOptions {
   evidence: string;
   label: string;
   timeoutMs: number;
+  expectedExitCode?: number;
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
 }
@@ -42,6 +43,7 @@ export interface OwnedReceipt {
 // process group. Windows taskkill must target the still-live owned wrapper;
 // an earlier wrapper exit cannot prove tree cleanup and is a failed receipt.
 export function startOwnedCommand(options: OwnedOptions) {
+  const expectedExitCode = options.expectedExitCode ?? 0;
   if (!path.isAbsolute(options.cwd) || !path.isAbsolute(options.evidence))
     throw new Error("Owned command paths must be absolute");
   if (!/^[a-z0-9-]+$/.test(options.label)) throw new Error("Invalid owned command label");
@@ -260,8 +262,9 @@ export function startOwnedCommand(options: OwnedOptions) {
     signal = exitSignal;
     if (!stopping && performance.now() - started > options.timeoutMs)
       void stop("Owned command close exceeded its absolute spawn deadline");
-    if (!stopping && status !== 0) void stop(`Owned command exited ${status ?? exitSignal}`);
-    if (!stopping && status === 0) {
+    if (!stopping && status !== expectedExitCode)
+      void stop(`Owned command exited ${status ?? exitSignal}`);
+    if (!stopping && status === expectedExitCode) {
       if (process.platform === "win32" || groupGone()) void finish();
       else void stop("Owned command left descendants after normal exit");
     } else observeReap();
@@ -287,7 +290,7 @@ export async function runOwnedCommand(options: OwnedOptions): Promise<string> {
   const receipt = await startOwnedCommand(options).closed;
   if (
     receipt.failure ||
-    receipt.code !== 0 ||
+    receipt.code !== (options.expectedExitCode ?? 0) ||
     receipt.signal ||
     !receipt.childClosed ||
     (receipt.cleanup.required && !receipt.cleanup.treeReaped)

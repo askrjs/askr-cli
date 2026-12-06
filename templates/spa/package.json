@@ -9,11 +9,8 @@
     "preview": "vp preview",
     "test": "vp test run -c ./vitest.config.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "vp lint .",
-    "lint:fix": "npm run lint -- --fix",
-    "analyze": "askr analyze --check",
     "fmt": "vp fmt .",
-    "check": "askr check"
+    "check": "vp lint --deny-warnings && vp run typecheck && vp run test && vp run build"
   },
   "dependencies": {
     "@askrjs/askr": "^0.5.1",
@@ -23,6 +20,7 @@
     "@askrjs/ui": ">=0.5.0 <0.6.0"
   },
   "devDependencies": {
+    "@askrjs/lint": "^0.1.0",
     "@askrjs/vite": ">=0.5.0 <0.6.0",
     "@types/node": "^26.6.10",
     "jsdom": "^31.0.1",

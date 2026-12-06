@@ -38,18 +38,20 @@ function helpText(): string {
     "  askr skills review list",
     "  askr skills review <prompt-id> [--cwd <dir>] [--json]",
     "  askr skills install [--cwd <dir>] [--force]",
+    "  askr skills status [--cwd <dir>] [--json]",
     "  askr skills sync [--cwd <dir>]",
     "",
     "Commands:",
     "  list      Print bundled Askr skill names",
     "  review    Evaluate generated output against deterministic Askr prompt rubrics",
     `  install   Copy bundled skills into ${PROJECT_SKILLS_DIR}/; refuses non-empty targets unless --force`,
+    "  status    Check for missing, modified, or obsolete bundled skills",
     `  sync      Update bundled skills in ${PROJECT_SKILLS_DIR}/ and remove obsolete askr-* skill folders`,
     "",
     "Options:",
     `  --cwd <dir>   Project directory to receive ${PROJECT_SKILLS_DIR}/ (default: current directory)`,
     `  --force       Allow install to write into an existing non-empty ${PROJECT_SKILLS_DIR} directory (install only)`,
-    "  --json        Print review results as JSON",
+    "  --json        Print review or status results as JSON",
     "  --help        Show this help message",
     "",
     "Examples:",
@@ -172,7 +174,7 @@ async function directoryFingerprint(directory: string): Promise<string | null> {
   return hash.digest("hex");
 }
 
-export interface BundledSkillStatus {
+interface BundledSkillStatus {
   readonly bundled: number;
   readonly installed: number;
   readonly missing: readonly string[];
@@ -181,9 +183,7 @@ export interface BundledSkillStatus {
   readonly current: boolean;
 }
 
-export async function inspectBundledSkills(
-  options: { cwd?: string } = {},
-): Promise<BundledSkillStatus> {
+async function inspectBundledSkills(options: { cwd?: string } = {}): Promise<BundledSkillStatus> {
   const root = path.resolve(options.cwd ?? process.cwd());
   const sourceRoot = await findBundledSkillsDir();
   const targetRoot = path.join(root, PROJECT_SKILLS_DIR);
@@ -445,6 +445,30 @@ export async function runSkillsCli(
       return 1;
     }
     return installSkills(parsed, io);
+  }
+
+  if (parsed.command === "status") {
+    if (parsed.positionals.length !== 1 || parsed.force) {
+      io.error("Usage: askr skills status [--cwd <dir>] [--json]");
+      return 1;
+    }
+    try {
+      const status = await inspectBundledSkills({ cwd: parsed.cwd });
+      if (parsed.json) {
+        io.log(JSON.stringify(status, null, 2));
+      } else if (status.current) {
+        io.log(`${status.bundled} bundled Askr skills are current.`);
+      } else {
+        for (const kind of ["missing", "modified", "obsolete"] as const) {
+          for (const name of status[kind]) io.log(`${kind}: ${name}`);
+        }
+        io.log("Run `askr skills sync` to refresh the bundled skills.");
+      }
+      return status.current ? 0 : 1;
+    } catch (error) {
+      io.error(error instanceof Error ? error.message : String(error));
+      return 1;
+    }
   }
 
   if (parsed.command === "sync") {

@@ -9,27 +9,14 @@ import { expect, test } from "vite-plus/test";
 const execFileAsync = promisify(execFile);
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 
-async function run(
-  command: string,
-  args: string[],
-  cwd: string,
-  expectedExit = 0,
-): Promise<string> {
-  try {
-    const { stdout, stderr } = await execFileAsync(command, args, {
-      cwd,
-      env: { ...process.env, NO_COLOR: "1" },
-      maxBuffer: 20 * 1024 * 1024,
-    });
-    if (stderr) process.stderr.write(stderr);
-    if (expectedExit !== 0) throw new Error(`Expected exit ${expectedExit}, received 0.`);
-    return stdout;
-  } catch (error) {
-    const failure = error as Error & { code?: number; stdout?: string; stderr?: string };
-    if (failure.code !== expectedExit) throw error;
-    if (failure.stderr) process.stderr.write(failure.stderr);
-    return failure.stdout ?? "";
-  }
+async function run(command: string, args: string[], cwd: string): Promise<string> {
+  const { stdout, stderr } = await execFileAsync(command, args, {
+    cwd,
+    env: { ...process.env, NO_COLOR: "1" },
+    maxBuffer: 20 * 1024 * 1024,
+  });
+  if (stderr) process.stderr.write(stderr);
+  return stdout;
 }
 
 test("should ensure packed CLI works with the minimum supported Askr peer", async () => {
@@ -79,54 +66,6 @@ export const staticConfig = {
     );
 
     await run("npm", ["install", "--no-audit", "--no-fund"], root);
-    await fs.mkdir(path.join(root, "src"));
-    await fs.writeFile(
-      path.join(root, "src", "page.ts"),
-      'export const token = "--ak-color-text";\n',
-    );
-    await fs.writeFile(
-      path.join(root, "ignored.ts"),
-      'export const token = "--ak-color-surface";\n',
-    );
-    await fs.writeFile(path.join(root, ".gitignore"), "ignored.ts\n");
-    await fs.writeFile(
-      path.join(root, "src", "factory.ts"),
-      `import { createRouteRegistry, group } from "@askrjs/askr/router";
-export function registry(define: () => void) {
-  return createRouteRegistry(() => group({}, () => define()));
-}
-`,
-    );
-    await fs.writeFile(
-      path.join(root, "src", "routes.ts"),
-      `import { route } from "@askrjs/askr/router";
-import { registry } from "./factory";
-registry(() => route("/valid", () => null));
-route("/invalid", () => null);
-`,
-    );
-    await fs.mkdir(path.join(root, "src", "tests"));
-    await fs.writeFile(
-      path.join(root, "src", "tests", "palette.tests.mts"),
-      'export const color = "#f00";\n',
-    );
-    const analysis = JSON.parse(
-      await run(path.join(root, "node_modules", ".bin", "askr"), ["analyze", "--json"], root, 1),
-    );
-    expect(
-      analysis.diagnostics
-        .filter((entry: { ruleId: string }) => entry.ruleId === "askr/no-hardcoded-theme-token")
-        .map((entry: { file: string }) => entry.file),
-    ).toEqual(["src/page.ts"]);
-    expect(
-      analysis.diagnostics
-        .filter((entry: { ruleId: string }) => entry.ruleId === "askr/route-registry")
-        .map((entry: { file: string; severity: string }) => ({
-          file: entry.file,
-          severity: entry.severity,
-        })),
-    ).toEqual([{ file: "src/routes.ts", severity: "error" }]);
-
     await run(
       path.join(root, "node_modules", ".bin", "askr"),
       ["ssg", "--config", "./ssg.config.ts", "--output", "./dist"],

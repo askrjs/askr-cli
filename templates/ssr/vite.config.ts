@@ -1,12 +1,11 @@
 import { defineConfig } from "vite-plus";
+import { askrLint } from "@askrjs/lint";
 import { askr } from "@askrjs/vite";
 import { askrServer } from "@askrjs/vite/server";
 
 export default defineConfig({
   plugins: [askr(), askrServer({ entry: "./src/entry-server.tsx" })],
-  lint: {
-    ignorePatterns: ["dist/**", "node_modules/**", "coverage/**"],
-  },
+  lint: askrLint,
   fmt: {
     semi: true,
     singleQuote: true,

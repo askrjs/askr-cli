@@ -13,6 +13,7 @@ askr skills list
 askr skills review list
 askr skills review <prompt-id> [--cwd <dir>] [--json]
 askr skills install [--cwd <dir>] [--force]
+askr skills status [--cwd <dir>] [--json]
 askr skills sync [--cwd <dir>]
 ```
 
@@ -31,6 +32,12 @@ non-empty `skills` directory unless `--force` is provided.
 askr skills install
 askr skills install --cwd ./my-app
 ```
+
+### `skills status`
+
+Compare project-local Askr skills with the installed CLI's bundle. The command
+reports missing, modified, and obsolete skills without writing. It exits
+with status 1 when it finds drift. Use `--json` for machine-readable output.
 
 ### `skills review`
 

@@ -46,15 +46,12 @@ template selection, while the prompt can still supply an inferred app name.
 - `askr add page <name> [--branch app|public]`
 - `askr add action <name> --route <path>`
 - `askr add database postgres|sqlite [--cwd <dir>] [--force]`
-- `askr analyze [--cwd <dir>] [--workspace <pattern>]... [--json] [--check]`
-- `askr doctor [--cwd <dir>] [--workspace <pattern>]... [--json]`
-- `askr repair [--cwd <dir>] [--workspace <pattern>]... [--json]`
-- `askr check [--cwd <dir>] [--workspace <pattern>]... [--json]`
 - `askr database validate|generate [--database <name>] [--json]`
 - `askr database migration create|status|plan|apply|resolve ...`
 - `askr docs check|snapshot [--root <dir>] [--json]`
 - `askr skills list`
 - `askr skills install [--cwd <dir>] [--force]`
+- `askr skills status [--cwd <dir>] [--json]`
 - `askr skills sync [--cwd <dir>]`
 - `askr ssg --config <path> --output <dir> [--incremental]`
 - `askr openapi [--entry ./src/api.ts] [--output ./openapi.yml] [--check]`
@@ -65,51 +62,20 @@ template selection, while the prompt can still supply an inferred app name.
 The installed command is `askr`. Subcommands are intentionally not published
 as compatibility binaries.
 
-## Static analysis
+## Project validation
 
-`askr analyze` discovers the containing npm or pnpm workspace, builds a
-TypeScript compiler program for every selected workspace, and checks current
-Askr state, lifecycle, data, control-flow, routing, boot, SSR/SSG, action, and
-configuration contracts.
+Every generated project includes the Askr lint preset. Run these commands
+from the project directory.
 
-```bash
-askr analyze
-askr analyze --workspace "@scope/web"
-askr analyze --check
-askr analyze --json --check
+```sh
+vp lint
+vp lint --fix
+vp run check
 ```
 
-All diagnostics include a stable rule ID and workspace-relative source
-location. The analyzer distinguishes canonical Askr imports from unrelated
-same-named functions and only recommends `<For>` for state-backed reactive JSX
-collections, so static transforms with `.map()` remain valid.
-Source discovery honors project and nested `.gitignore` files; use
-`askr.analyze.exclude` in the workspace-root manifest for additional
-analyzer-only patterns.
-
-By default it transactionally applies only mechanical route-parameter and
-plain-JSON JSX configuration fixes. `--check` is read-only for CI. Semantic
-rewrites, including `.map()` to `<For>`, conditional primitives, and key
-changes, are always report-only. See the
-[analyze command reference](./docs/analyze.md) for rules and configuration.
-
-## Project recovery loop
-
-Every generated project uses the same guardrail loop:
-
-```bash
-askr doctor
-askr repair
-askr check
-```
-
-`doctor` performs a read-only environment, package-manager, framework, skills,
-and static-analysis inspection. `repair` transactionally applies only safe
-mechanical fixes and reports remaining semantic work. `check` requires clean
-analysis before running the project's declared lint, typecheck, test, and build
-scripts in order. When `database/index.ts` exists, `check` first delegates
-database validation to the project's installed `@askrjs/orm` tooling.
-Generated projects expose that final gate as `npm run check`.
+The `check` task runs lint with warnings treated as errors, type checking,
+tests, and the build. For command replacements and configuring an existing
+project, see the [project validation guide](./docs/guardrails.md).
 
 ## Database tooling
 
@@ -118,9 +84,6 @@ Generated projects expose that final gate as `npm run check`.
 command, so schema generation and migration semantics always match the
 project's installed ORM version. See the
 [database command reference](./docs/database.md).
-
-See the [project guardrails reference](./docs/guardrails.md) for command and JSON
-contracts.
 
 ## Static sitemap generation
 

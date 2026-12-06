@@ -2,12 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  loadOrmTooling,
-  type OrmTooling,
-  runDatabaseCommand,
-  runDatabaseValidation,
-} from "../src/bin/database";
+import { loadOrmTooling, runDatabaseCommand } from "../src/bin/database";
 
 function io() {
   const logs: string[] = [];
@@ -65,23 +60,5 @@ describe("database command routing", () => {
     });
     expect(await runDatabaseCommand(["validate"], output.value, "/project", loader)).toBe(1);
     expect(output.errors).toEqual(["missing"]);
-  });
-
-  it("should capture lazy validation output for askr check", async () => {
-    const loader: Loader = vi.fn(async () => ({
-      runDatabaseCli: async (
-        _args: readonly string[],
-        options: Parameters<OrmTooling["runDatabaseCli"]>[1],
-      ) => {
-        options.io.log("valid");
-        return 0;
-      },
-    }));
-    await expect(runDatabaseValidation("/project", loader)).resolves.toEqual({
-      status: "passed",
-      exitCode: 0,
-      stdout: "valid",
-      stderr: "",
-    });
   });
 });

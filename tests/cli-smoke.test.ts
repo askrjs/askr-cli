@@ -138,10 +138,19 @@ test("should ensure runCli prints top-level help", async () => {
   expect(logs.join("\n")).toMatch(/askr <command> \[args\]/);
   expect(logs.join("\n")).toMatch(/Commands:/);
   expect(logs.join("\n")).toMatch(/add/);
-  expect(logs.join("\n")).toMatch(/analyze/);
   expect(logs.join("\n")).toMatch(/skills/);
   expect(logs.join("\n")).toMatch(/openapi/);
+  expect(logs.join("\n")).not.toMatch(/^  (?:analyze|check|doctor|repair) /m);
 });
+
+test.each(["analyze", "check", "doctor", "repair"])(
+  "should reject the retired %s command",
+  async (command) => {
+    const { io, errors } = createIo();
+    expect(await runCli([command], io)).toBe(1);
+    expect(errors).toContain(`Unknown command: ${command}`);
+  },
+);
 
 test("should ensure package surface ships project templates for installed create commands", async () => {
   const manifest = JSON.parse(
@@ -188,7 +197,7 @@ test("should ensure package exports only the canonical askr command", async () =
   expect(packageJson.bin).toEqual({ askr: "./dist/cli.js" });
 });
 
-test("should ship the TypeScript 6 analyzer API given the TypeScript 7 compiler when packaging the CLI", async () => {
+test("should ship the TypeScript 6 compiler API given the TypeScript 7 compiler when packaging the CLI", async () => {
   const packageJson = JSON.parse(
     await fs.readFile(new URL("../package.json", import.meta.url), "utf8"),
   ) as {
@@ -2836,6 +2845,32 @@ test("should ensure runSkillsCli refuses install into non-empty skills without f
     expect(errors.join("\n")).toMatch(/Refusing to install/);
   } finally {
     await fs.rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test("should report skill drift without writing and clear it after a sync", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "askr-cli-skills-status-"));
+  try {
+    const check = () => ["status", "--cwd", root, "--json"];
+    const missing = createIo();
+    expect(await runSkillsCli(check(), missing.io)).toBe(1);
+    expect(JSON.parse(missing.logs[0])).toMatchObject({ current: false, installed: 0 });
+    await expect(fs.access(path.join(root, "skills"))).rejects.toMatchObject({ code: "ENOENT" });
+
+    expect(await runSkillsCli(["sync", "--cwd", root], createIo().io)).toBe(0);
+    const current = createIo();
+    expect(await runSkillsCli(check(), current.io)).toBe(0);
+    expect(JSON.parse(current.logs[0])).toMatchObject({ current: true, missing: [] });
+
+    const skill = "askr-mental-model";
+    const file = path.join(root, "skills", skill, "SKILL.md");
+    await fs.writeFile(file, "locally modified");
+    const drift = createIo();
+    expect(await runSkillsCli(check(), drift.io)).toBe(1);
+    expect(JSON.parse(drift.logs[0])).toMatchObject({ current: false, modified: [skill] });
+    expect(await fs.readFile(file, "utf8")).toBe("locally modified");
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
   }
 });
 

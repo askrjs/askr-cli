@@ -21,7 +21,7 @@ npm run build
 npm run preview
 npm test
 npm run typecheck
-npm run lint
+vp lint
 npm run fmt
 ```
 
@@ -29,6 +29,6 @@ Use askr-ui primitives for interactive controls, `--ak-*` theme tokens for styli
 
 ## Recovery and completion
 
-- Run `askr repair` after analyzer failures; it applies only safe mechanical fixes.
+- Run `vp lint --fix` to apply safe source fixes.
 - Resolve remaining semantic diagnostics deliberately.
-- Run `npm run check` before declaring work complete. It requires clean Askr analysis, then runs lint, typecheck, tests, and build.
+- Run `vp run check` before declaring work complete. It runs Vite+ lint with the Askr rules, then runs type checking, tests, and build.

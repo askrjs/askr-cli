@@ -27,7 +27,7 @@ npm run build      # Build assets and generate the complete static site
 npm run generate   # Regenerate static HTML with the Askr CLI
 npm run preview    # Preview production build
 npm test           # Run tests
-npm run lint       # Lint code
+vp lint       # Lint code
 npm run fmt        # Format code
 npm run typecheck  # Type check
 ```

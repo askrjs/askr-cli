@@ -20,6 +20,7 @@ async function run(
   args: string[],
   cwd: string,
   context: PackagingContext,
+  expectedExitCode = 0,
 ): Promise<string> {
   const npmEntry = process.env.npm_execpath;
   if (command === "npm" && !npmEntry) throw new Error("Run packaging tests through npm.");
@@ -31,6 +32,7 @@ async function run(
     evidence: context.evidence,
     label: `command-${++context.nextCommand}`,
     timeoutMs: 180_000,
+    expectedExitCode,
     signal: context.signal,
     env: { ...process.env, NO_COLOR: "1" },
   });
@@ -131,14 +133,41 @@ test("should ensure packed CLI passes checks for every shipped template", async 
       const manifestPath = path.join(project, "package.json");
       const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8")) as {
         devDependencies?: Record<string, string>;
+        scripts?: Record<string, string>;
       };
+      expect(manifest.devDependencies?.["@askrjs/lint"]).toMatch(/^\^\d+\.\d+\.\d+$/);
+      expect(manifest.scripts?.analyze).toBeUndefined();
       manifest.devDependencies = {
         ...manifest.devDependencies,
         "@askrjs/cli": `file:${archive}`,
       };
+      if (process.env.ASKR_LINT_TARBALL) {
+        manifest.devDependencies["@askrjs/lint"] =
+          `file:${path.resolve(process.env.ASKR_LINT_TARBALL)}`;
+      }
       await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
       await run("npm", ["install", "--no-audit", "--no-fund"], project, context);
-      await run("npm", ["run", "check"], project, context);
+      const vp = path.join(project, "node_modules", "vite-plus", "bin", "vp");
+      await run(process.execPath, [vp, "run", "check"], project, context);
+
+      const fixture = path.join(project, "src", "lint-fixture.ts");
+      await fs.writeFile(fixture, 'import { For } from "@askrjs/askr";\nexport { For };\n');
+      const report = await run(
+        process.execPath,
+        [vp, "lint", "--format", "json"],
+        project,
+        context,
+        1,
+      );
+      expect(JSON.parse(report).diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: "askr(import-subpath)",
+          filename: expect.stringMatching(/^src[\\/]lint-fixture\.ts$/),
+        }),
+      );
+      await run(process.execPath, [vp, "lint", "--fix"], project, context);
+      expect(await fs.readFile(fixture, "utf8")).toContain('"@askrjs/askr/control"');
+      await fs.unlink(fixture);
 
       if (template === "ssg") {
         await checkScopedSsgJsx(project, context);
