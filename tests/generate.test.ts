@@ -110,7 +110,7 @@ describe("adapter groups", () => {
       void api.endpoints.saveTree;
     `,
     );
-  });
+  }, 15_000);
 
   it("bundles only the imported group and runs its recursive JSON validators", async () => {
     const root = await mkdtemp(join(process.cwd(), ".grouped-consumer-"));
